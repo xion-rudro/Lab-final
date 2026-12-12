@@ -1,14 +1,28 @@
 const express = require('express');
 const connectDB = require('./config/db');
+const User = require('./models/user');
+const { createAuthRouter, createUserRouter } = require('./routes/auth');
 const { createResponsesRouter } = require('./routes/responses');
+const createAuthenticateToken = require('./middleware/authenticate-token');
 
 function createApp(options) {
+  const appOptions = options || {};
   const app = express();
   app.use(express.json());
-  if (options && options.authMiddleware) {
-    app.use(options.authMiddleware);
-  }
-  app.use('/api', createResponsesRouter(options));
+  const authOptions = {
+    ...appOptions,
+    User: appOptions.User || User
+  };
+  const authenticate = appOptions.authMiddleware ||
+    createAuthenticateToken({
+      User: authOptions.User,
+      jwtSecret: appOptions.jwtSecret,
+      verifyOptions: appOptions.verifyOptions
+    });
+
+  app.use('/api/auth', createAuthRouter({ ...authOptions, authenticateToken: authenticate }));
+  app.use('/api/users', createUserRouter({ ...authOptions, authenticateToken: authenticate }));
+  app.use('/api', createResponsesRouter({ ...appOptions, authMiddleware: authenticate }));
   app.use((error, req, res, next) => {
     console.error(error);
     res.status(500).json({ error: 'An unexpected server error occurred.' });

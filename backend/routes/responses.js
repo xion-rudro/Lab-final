@@ -223,6 +223,9 @@ function createResponsesRouter(options) {
   };
   const clock = (options && options.clock) || (() => new Date());
   const router = express.Router();
+  if (options && options.authMiddleware) {
+    router.use(options.authMiddleware);
+  }
   router.use(requireAuth);
 
   router.get('/surveys/available', asyncRoute(async (req, res) => {
