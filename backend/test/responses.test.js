@@ -31,6 +31,7 @@ function matches(record, query) {
         if (operator === '$nin') return !value.some((entry) => same(actual, entry));
         if (operator === '$ne') return !same(actual, value);
         if (operator === '$gt') return new Date(actual).getTime() > new Date(value).getTime();
+        if (operator === '$lte') return new Date(actual).getTime() <= new Date(value).getTime();
         return false;
       });
     }
@@ -60,7 +61,12 @@ function createModels() {
 
   const Survey = {
     findById: async (id) => surveys.find((item) => same(item._id, id)) || null,
-    find: async (query) => surveys.filter((item) => matches(item, query))
+    find: async (query) => surveys.filter((item) => matches(item, query)),
+    updateMany: async (query, update) => {
+      for (const survey of surveys.filter((item) => matches(item, query))) {
+        Object.assign(survey, update.$set);
+      }
+    }
   };
   const Question = {
     find: async (query) => questions.filter((item) => matches(item, query))
