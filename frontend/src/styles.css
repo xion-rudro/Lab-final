@@ -32,6 +32,15 @@ a { color: #245caa; }
 
 .site-header a { text-decoration: none; }
 .site-header nav a { color: #526174; }
+.site-nav { display: flex; align-items: center; gap: 20px; }
+.text-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #526174;
+  font: inherit;
+  cursor: pointer;
+}
 .brand { color: #17212b; font-size: 1.1rem; font-weight: 750; }
 
 h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -0.04em; }
@@ -105,9 +114,25 @@ textarea {
 .notice { padding: 13px 15px; border-radius: 9px; background: #edf3fa; }
 .notice.error { background: #fff0ef; color: #9c2c26; }
 .edit-action { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.auth-page { max-width: 520px; margin: 0 auto; }
+.profile-page { max-width: 720px; margin: 0 auto; }
+.profile-page > .question-card { margin-top: 20px; }
+.auth-form { display: grid; gap: 16px; }
+.field { display: grid; gap: 7px; color: #334154; font-weight: 600; }
+.field input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cbd6e3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: inherit;
+  font: inherit;
+}
+.field small { font-weight: 400; }
 
 @media (max-width: 640px) {
   .app-shell { padding: 0 16px 48px; }
   .site-header { margin-bottom: 32px; }
+  .site-nav { gap: 12px; }
   .survey-card { align-items: flex-start; flex-direction: column; }
 }
