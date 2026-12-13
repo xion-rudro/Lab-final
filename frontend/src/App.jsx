@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from './api.js';
+import { useAuth } from './AuthContext.jsx';
+import {
+  CreateSurveyPage,
+  ManageSurveyPage,
+  MySurveysPage,
+  SurveyDetailsPage
+} from './SurveyManagement.jsx';
 
 function ErrorMessage({ children }) {
   return children ? <p className="notice error" role="alert">{children}</p> : null;
@@ -8,6 +15,224 @@ function ErrorMessage({ children }) {
 
 function Loading() {
   return <p className="muted" role="status">Loading...</p>;
+}
+
+function ProtectedRoute() {
+  const { user, loading, sessionExpired } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <Loading />;
+  if (!user) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: location,
+          ...(sessionExpired ? { message: 'Your session expired. Please log in again.' } : {})
+        }}
+      />
+    );
+  }
+  return <Outlet />;
+}
+
+function AuthenticationPage({ register = false }) {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(location.state && location.state.message || '');
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setSaving(true);
+    try {
+      if (register) {
+        await api('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ name, email, password })
+        });
+        navigate('/login', {
+          replace: true,
+          state: { message: 'Your account is ready. Log in to continue.' }
+        });
+        return;
+      }
+
+      const result = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      login(result.token, result.user);
+      navigate(location.state && location.state.from ? location.state.from : '/', { replace: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="auth-page">
+      <p className="eyebrow">{register ? 'Join the community' : 'Welcome back'}</p>
+      <h1>{register ? 'Create your account' : 'Log in'}</h1>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      <ErrorMessage>{error}</ErrorMessage>
+      <form className="question-list auth-form" onSubmit={submit}>
+        {register && (
+          <label className="field">
+            <span>Name</span>
+            <input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+        )}
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input
+            type="password"
+            autoComplete={register ? 'new-password' : 'current-password'}
+            minLength={register ? 8 : undefined}
+            pattern={register ? '(?=.*\\d).{8,}' : undefined}
+            title={register ? 'At least 8 characters and one number.' : undefined}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {register && <small className="muted">At least 8 characters and one number.</small>}
+        </label>
+        <button className="button" type="submit" disabled={saving}>
+          {saving ? 'Please wait...' : register ? 'Create account' : 'Log in'}
+        </button>
+      </form>
+      <p>
+        {register ? 'Already registered? ' : 'Need an account? '}
+        <Link to={register ? '/login' : '/register'}>{register ? 'Log in' : 'Sign up'}</Link>
+      </p>
+    </section>
+  );
+}
+
+function ProfilePage() {
+  const { user, setUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const [name, setName] = useState(user.name);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  async function updateProfile(event) {
+    event.preventDefault();
+    setProfileError('');
+    setNotice('');
+    setSavingProfile(true);
+    try {
+      const result = await api('/users/profile', {
+        method: 'PUT',
+        body: JSON.stringify({ name })
+      });
+      setUser(result.user);
+      setName(result.user.name);
+      setNotice('Your profile was updated.');
+    } catch (requestError) {
+      setProfileError(requestError.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+    setPasswordError('');
+    setNotice('');
+    setSavingPassword(true);
+    try {
+      const result = await api('/users/change-password', {
+        method: 'PUT',
+        body: JSON.stringify({ oldPassword, newPassword })
+      });
+      logout();
+      navigate('/login', { replace: true, state: { message: result.message } });
+    } catch (requestError) {
+      setPasswordError(requestError.message);
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  return (
+    <section className="profile-page">
+      <p className="eyebrow">Account settings</p>
+      <h1>Your profile</h1>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      <article className="question-card">
+        <h2>Profile information</h2>
+        <p><strong>Email:</strong> {user.email}</p>
+        <form className="auth-form" onSubmit={updateProfile}>
+          <label className="field">
+            <span>Name</span>
+            <input required value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <ErrorMessage>{profileError}</ErrorMessage>
+          <button className="button" type="submit" disabled={savingProfile}>
+            {savingProfile ? 'Saving...' : 'Save name'}
+          </button>
+        </form>
+      </article>
+      <article className="question-card">
+        <h2>Change password</h2>
+        <form className="auth-form" onSubmit={changePassword}>
+          <label className="field">
+            <span>Current password</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={oldPassword}
+              onChange={(event) => setOldPassword(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>New password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              pattern="(?=.*\\d).{8,}"
+              title="At least 8 characters and one number."
+              required
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+            />
+            <small className="muted">At least 8 characters and one number. You will need to log in again.</small>
+          </label>
+          <ErrorMessage>{passwordError}</ErrorMessage>
+          <button className="button" type="submit" disabled={savingPassword}>
+            {savingPassword ? 'Changing...' : 'Change password'}
+          </button>
+        </form>
+      </article>
+    </section>
+  );
 }
 
 function AvailableSurveys() {
@@ -283,20 +508,49 @@ function ResponseDetails() {
 }
 
 export default function App() {
+  const { user, logout, loading } = useAuth();
+  const navigate = useNavigate();
+
+  function signOut() {
+    logout();
+    navigate('/login', { replace: true });
+  }
+
   return (
     <main className="app-shell">
       <header className="site-header">
         <Link className="brand" to="/">Survey Builder</Link>
-        <nav><Link to="/">Available surveys</Link></nav>
+        <nav className="site-nav">
+          {user ? (
+            <>
+              <Link to="/">Available surveys</Link>
+              <Link to="/my-surveys">My surveys</Link>
+              <Link to="/surveys/new">Create survey</Link>
+              <Link to="/profile">Profile</Link>
+              <button className="text-button" type="button" onClick={signOut}>Log out</button>
+            </>
+          ) : !loading && (
+            <>
+              <Link to="/login">Log in</Link>
+              <Link to="/register">Sign up</Link>
+            </>
+          )}
+        </nav>
       </header>
       <Routes>
-        <Route path="/" element={<AvailableSurveys />} />
-        <Route path="/surveys/:surveyId/respond" element={<SurveyForm />} />
-        <Route path="/responses/:responseId" element={<ResponseDetails />} />
-        <Route
-          path="/responses/:responseId/edit"
-          element={<EditResponseRoute />}
-        />
+        <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthenticationPage />} />
+        <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthenticationPage register />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<AvailableSurveys />} />
+          <Route path="/surveys/:surveyId/respond" element={<SurveyForm />} />
+          <Route path="/responses/:responseId" element={<ResponseDetails />} />
+          <Route path="/responses/:responseId/edit" element={<EditResponseRoute />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/my-surveys" element={<MySurveysPage />} />
+          <Route path="/surveys/new" element={<CreateSurveyPage />} />
+          <Route path="/surveys/:surveyId/manage" element={<ManageSurveyPage />} />
+          <Route path="/surveys/:surveyId" element={<SurveyDetailsPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>
