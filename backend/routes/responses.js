@@ -7,6 +7,7 @@ const SurveyOption = require('../models/survey-option');
 const Response = require('../models/response');
 const Answer = require('../models/answer');
 const requireAuth = require('../middleware/require-auth');
+const closeExpiredSurveys = require('../services/survey-status');
 
 const EDIT_WINDOW_MS = 2 * 60 * 1000;
 
@@ -38,6 +39,7 @@ function asyncRoute(handler) {
 }
 
 async function findRespondableSurvey(surveyId, userId, SurveyModel, now) {
+  await closeExpiredSurveys(SurveyModel, now);
   validateId(surveyId, 'survey');
   const survey = await SurveyModel.findById(surveyId);
   if (!survey) throw new ApiError(404, 'Survey not found.');
@@ -230,6 +232,7 @@ function createResponsesRouter(options) {
 
   router.get('/surveys/available', asyncRoute(async (req, res) => {
     const now = clock();
+    await closeExpiredSurveys(models.Survey, now);
     const surveys = await models.Survey.find({
       status: 'published',
       closesAt: { $gt: now },

@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './AuthContext.jsx';
+import {
+  CreateSurveyPage,
+  ManageSurveyPage,
+  MySurveysPage,
+  SurveyDetailsPage
+} from './SurveyManagement.jsx';
 
 function ErrorMessage({ children }) {
   return children ? <p className="notice error" role="alert">{children}</p> : null;
@@ -507,6 +513,8 @@ export default function App() {
           {user ? (
             <>
               <Link to="/">Available surveys</Link>
+              <Link to="/my-surveys">My surveys</Link>
+              <Link to="/surveys/new">Create survey</Link>
               <Link to="/profile">Profile</Link>
               <button className="text-button" type="button" onClick={signOut}>Log out</button>
             </>
@@ -527,6 +535,10 @@ export default function App() {
           <Route path="/responses/:responseId" element={<ResponseDetails />} />
           <Route path="/responses/:responseId/edit" element={<EditResponseRoute />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/my-surveys" element={<MySurveysPage />} />
+          <Route path="/surveys/new" element={<CreateSurveyPage />} />
+          <Route path="/surveys/:surveyId/manage" element={<ManageSurveyPage />} />
+          <Route path="/surveys/:surveyId" element={<SurveyDetailsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

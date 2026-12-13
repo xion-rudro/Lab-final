@@ -4,6 +4,7 @@
   "private": true,
   "description": "Backend API and sample database seed for Online Survey Builder",
   "scripts": {
+    "dev": "node server.js",
     "start": "node server.js",
     "seed": "node scripts/seed.js",
     "test": "node --test"
